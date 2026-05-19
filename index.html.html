@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Where Were They?</title>
+  <style>
+    :root {
+      --bg1: #fbf4e8;
+      --bg2: #e7dccb;
+      --paper: rgba(255, 255, 255, 0.9);
+      --ink: #151515;
+      --muted: #6c6258;
+      --gold: #ddb96f;
+      --green: #63c887;
+      --red: #ef8787;
+      --line: rgba(21, 21, 21, 0.12);
+      --shadow: 0 14px 35px rgba(41, 31, 18, 0.12);
+      --radius: 24px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, #fff9ef 0%, var(--bg1) 40%, var(--bg2) 100%);
+    }
+
+    body {
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+      gap: 16px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 4.2vw, 64px);
+      line-height: 0.95;
+      font-weight: 950;
+      letter-spacing: -1.5px;
+    }
+
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      min-width: 270px;
+    }
+
+    .player {
+      background: rgba(255,255,255,0.72);
+      border: 2px solid transparent;
+      border-radius: 18px;
+      padding: 10px 16px;
+      text-align: center;
+      transition: 0.15s ease;
+    }
+
+    .player.active {
+      border-color: var(--gold);
+      background: #fff7e6;
+      box-shadow: inset 0 0 0 1px rgba(221,185,111,0.28);
+    }
+
+    .player-name {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .score {
+      margin-top: 2px;
+      font-size: 44px;
+      line-height: 1;
+      font-weight: 950;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #151515;
+      box-shadow: 0 7px 18px rgba(0,0,0,0.11);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(0,0,0,0.14);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    .btn-correct {
+      background: linear-gradient(180deg, #8fe2a8 0%, var(--green) 100%);
+    }
+
+    .btn-wrong {
+      background: linear-gradient(180deg, #ffb0b0 0%, var(--red) 100%);
+    }
+
+    .btn-reset {
+      background: linear-gradient(180deg, #edd4a0 0%, var(--gold) 100%);
+    }
+
+    .status-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .status {
+      display: inline-block;
+      background: rgba(255,255,255,0.94);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 10px 18px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.10);
+      font-size: 15px;
+      font-weight: 850;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .game-area {
+      min-height: 0;
+    }
+
+    .grid {
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      border: 3px solid #171717;
+      border-radius: 22px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.78);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.12);
+      cursor: pointer;
+      transition: 0.16s ease;
+      padding: 0;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px rgba(0,0,0,0.16);
+    }
+
+    .card.selected {
+      outline: 6px solid rgba(99, 140, 255, 0.48);
+      transform: translateY(-3px);
+    }
+
+    .card.removed {
+      opacity: 0;
+      transform: scale(0.08);
+      pointer-events: none;
+    }
+
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #fffaf2;
+    }
+
+    .badge {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      z-index: 2;
+      min-width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.96);
+      border: 3px solid #171717;
+      border-radius: 999px;
+      font-size: 18px;
+      font-weight: 950;
+    }
+
+    .missing {
+      width: 100%;
+      height: 100%;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.3;
+      font-weight: 800;
+      color: var(--muted);
+      background: linear-gradient(180deg, #fffdf8 0%, #efe8dd 100%);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(17,17,17,0.45);
+      padding: 20px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      width: min(520px, 94vw);
+      background: #fffaf1;
+      border: 2px solid #171717;
+      border-radius: 28px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.24);
+    }
+
+    .modal h2 {
+      margin: 0 0 10px;
+      font-size: 40px;
+      line-height: 1;
+      font-weight: 950;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+
+    @media (max-width: 1100px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        width: 100%;
+        height: auto;
+        min-height: 100vh;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      .scoreboard {
+        min-width: unset;
+      }
+
+      .controls {
+        justify-content: flex-start;
+      }
+
+      .grid {
+        height: auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: none;
+      }
+
+      .card {
+        aspect-ratio: 3 / 4;
+      }
+    }
+
+    @media (max-width: 700px) {
+      body {
+        overflow: auto;
+      }
+
+      .app {
+        width: 100%;
+        height: auto;
+        min-height: 100vh;
+        padding: 14px;
+      }
+
+      h1 {
+        font-size: clamp(30px, 9vw, 54px);
+      }
+
+      .scoreboard {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .score {
+        font-size: 36px;
+      }
+
+      .controls {
+        gap: 8px;
+      }
+
+      button {
+        padding: 12px 18px;
+        font-size: 14px;
+      }
+
+      .status {
+        font-size: 14px;
+        line-height: 1.3;
+      }
+
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .card {
+        aspect-ratio: 3 / 4;
+        min-height: 220px;
+      }
+
+      .badge {
+        min-width: 34px;
+        height: 34px;
+        font-size: 16px;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .card {
+        min-height: 200px;
+      }
+
+      button {
+        width: 100%;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="topbar">
+      <h1>Where Were They?</h1>
+
+      <div class="scoreboard">
+        <div class="player active" id="p1Box">
+          <div class="player-name">Player 1</div>
+          <div class="score" id="p1Score">0</div>
+        </div>
+        <div class="player" id="p2Box">
+          <div class="player-name">Player 2</div>
+          <div class="score" id="p2Score">0</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn-correct" id="correctBtn">Correct</button>
+        <button class="btn-wrong" id="wrongBtn">Wrong</button>
+        <button class="btn-reset" id="resetBtn">Reset</button>
+      </div>
+    </section>
+
+    <div class="status-wrap">
+      <div class="status" id="status">Player 1's turn. Select a card.</div>
+    </div>
+
+    <section class="game-area">
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <div class="overlay" id="endOverlay">
+    <div class="modal">
+      <h2 id="winnerTitle">Game Over</h2>
+      <p id="winnerText"></p>
+      <button class="btn-reset" id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_CARDS = 10;
+    const MAX_SCORE = 10;
+
+    let cards = [];
+    let scores = [0, 0];
+    let activePlayer = 0;
+    let selectedCardId = null;
+    let gameOver = false;
+
+    const grid = document.getElementById("grid");
+    const p1Score = document.getElementById("p1Score");
+    const p2Score = document.getElementById("p2Score");
+    const p1Box = document.getElementById("p1Box");
+    const p2Box = document.getElementById("p2Box");
+    const status = document.getElementById("status");
+    const correctBtn = document.getElementById("correctBtn");
+    const wrongBtn = document.getElementById("wrongBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const endOverlay = document.getElementById("endOverlay");
+    const winnerTitle = document.getElementById("winnerTitle");
+    const winnerText = document.getElementById("winnerText");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    function initGame() {
+      cards = Array.from({ length: TOTAL_CARDS }, (_, index) => ({
+        id: index + 1,
+        img: `${index + 1}.png`,
+        removed: false
+      }));
+
+      scores = [0, 0];
+      activePlayer = 0;
+      selectedCardId = null;
+      gameOver = false;
+      endOverlay.classList.remove("show");
+
+      renderCards();
+      updateUI("Player 1's turn. Select a card.");
+    }
+
+    function remainingCards() {
+      return cards.filter(card => !card.removed);
+    }
+
+    function renderCards() {
+      grid.innerHTML = "";
+
+      cards.forEach(card => {
+        const cardEl = document.createElement("button");
+        cardEl.className = "card";
+        cardEl.type = "button";
+        cardEl.setAttribute("aria-label", `Card ${card.id}`);
+
+        if (card.removed) cardEl.classList.add("removed");
+        if (selectedCardId === card.id) cardEl.classList.add("selected");
+
+        const badge = document.createElement("div");
+        badge.className = "badge";
+        badge.textContent = card.id;
+        cardEl.appendChild(badge);
+
+        const img = document.createElement("img");
+        img.src = card.img;
+        img.alt = `Card ${card.id}`;
+        img.onerror = function () {
+          cardEl.innerHTML = `
+            <div class="badge">${card.id}</div>
+            <div class="missing">
+              Missing image<br>${card.img}<br><br>
+              Put this file in the same folder as the HTML.
+            </div>
+          `;
+        };
+        cardEl.appendChild(img);
+
+        if (!card.removed) {
+          cardEl.addEventListener("click", () => selectCard(card.id));
+        }
+
+        grid.appendChild(cardEl);
+      });
+    }
+
+    function selectCard(cardId) {
+      if (gameOver) return;
+      selectedCardId = cardId;
+      renderCards();
+      updateUI(`Card ${cardId} selected. Press Correct or Wrong.`);
+    }
+
+    function updateUI(message) {
+      p1Score.textContent = scores[0];
+      p2Score.textContent = scores[1];
+      p1Box.classList.toggle("active", activePlayer === 0);
+      p2Box.classList.toggle("active", activePlayer === 1);
+
+      const base = message || `Player ${activePlayer + 1}'s turn.`;
+      status.textContent = `${base} Remaining cards: ${remainingCards().length}.`;
+    }
+
+    function markCorrect() {
+      if (gameOver) return;
+
+      if (selectedCardId === null) {
+        updateUI("Select a card first.");
+        return;
+      }
+
+      const card = cards.find(item => item.id === selectedCardId);
+      if (!card || card.removed) return;
+
+      card.removed = true;
+      scores[activePlayer] += 1;
+
+      const currentPlayer = activePlayer + 1;
+      selectedCardId = null;
+
+      renderCards();
+      updateUI(`Correct. Player ${currentPlayer} gets 1 point.`);
+
+      if (scores[activePlayer] >= MAX_SCORE) {
+        finishGame(`Player ${currentPlayer} reached ${MAX_SCORE} points.`);
+        return;
+      }
+
+      if (remainingCards().length === 0) {
+        finishGame("All cards are gone.");
+      }
+    }
+
+    function markWrong() {
+      if (gameOver) return;
+
+      selectedCardId = null;
+      activePlayer = activePlayer === 0 ? 1 : 0;
+
+      renderCards();
+      updateUI(`Wrong. Player ${activePlayer + 1}'s turn.`);
+    }
+
+    function finishGame(reason) {
+      gameOver = true;
+
+      let title = "Game Over";
+      if (scores[0] > scores[1]) title = "Player 1 Wins!";
+      if (scores[1] > scores[0]) title = "Player 2 Wins!";
+      if (scores[0] === scores[1]) title = "It's a Draw!";
+
+      winnerTitle.textContent = title;
+      winnerText.textContent = `${reason} Final score: ${scores[0]} : ${scores[1]}.`;
+      endOverlay.classList.add("show");
+    }
+
+    correctBtn.addEventListener("click", markCorrect);
+    wrongBtn.addEventListener("click", markWrong);
+    resetBtn.addEventListener("click", initGame);
+    playAgainBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>
